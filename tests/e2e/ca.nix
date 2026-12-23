@@ -84,6 +84,11 @@ rec {
   readsBad = readsTwin twinBad;
   readsGood = readsTwin twinGood;
 
+  # Two derivations with one output, as after a change that does not reach it.
+  sameOutput = script: ca "ca-same-${tag}" "${script}; echo same-${tag} > $out";
+  before = sameOutput "true before";
+  after = sameOutput "true after";
+
   broken = ca "ca-broken-${tag}" "echo BOOM-${tag} >&2; exit 1";
   afterBroken = ca "ca-after-broken-${tag}" "read x < ${broken}; echo $x > $out";
 }

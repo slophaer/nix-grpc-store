@@ -346,6 +346,33 @@ fn a_second_build_in_the_farm_store_asks_no_builder_for_what_the_cache_knows() {
     assert_eq!(farm_cat(second.stdout.trim()), format!("b-a-{tag}"));
 }
 
+/// `after` gives the output that `before` gave. The path names `before` as
+/// its deriver and is in the cache already, so only a push that names `after`
+/// publishes the realisation of `after`.
+#[test]
+fn the_cache_knows_each_derivation_that_gave_an_output() {
+    farm_ready();
+    let expr = ca_expr();
+    let run = |attr: &str| {
+        let out = store_build(&[
+            "-f", expr, attr, "--argstr", "tag", "sd",
+            "--option", "substituters", "http://lb:5751",
+            "--option", "require-sigs", "false",
+            "--option", "narinfo-cache-negative-ttl", "0",
+        ]);
+        assert_eq!(out.code, 0, "{}", out.combined());
+        out
+    };
+    let before = run("before");
+    let after = run("after");
+    assert_eq!(after.stdout, before.stdout);
+    assert!(after.stderr.contains("building '"), "{}", after.stderr);
+
+    let again = run("after");
+    assert_eq!(again.stdout, before.stdout);
+    assert!(!again.stderr.contains("building '"), "{}", again.stderr);
+}
+
 /// As Nix's goals, the client takes a realisation from a cache only with a
 /// signature by a trusted key, and from no cache without `substitute`.
 #[test]

@@ -198,16 +198,24 @@ class NixRemoteService final : public nix::remote::NixRemote::Service
     }
 
     // Returns why the cache could not take a build's outputs.
+    // `realisations` is "<drv>^*" of a floating build: a path names one deriver,
+    // so for an output that another derivation gave first, niks3 finds the
+    // realisation of this one only by its name.
     auto publishOutputs(
         nix::Store & localStore,
         const std::vector<std::string> & built,
+        const std::optional<std::string> & realisations,
         const nixgrpc::Cancelled & cancelled,
         bool verify,
         std::vector<std::pair<std::string, uint64_t>> & outputs) -> std::optional<std::string>
     {
         nixgrpc::PushProcess::Signatures taken;
         try {
-            taken = publish(localStore, built, cancelled, verify);
+            auto names = built;
+            if (realisations) {
+                names.push_back(*realisations);
+            }
+            taken = publish(localStore, names, cancelled, verify);
         } catch (Unavailable & err) {
             // niks3 push already retried, and another worker would upload
             // to the same cache: fail instead of rebuilding elsewhere.
@@ -1228,12 +1236,16 @@ public:
             for (const auto & path : floating) {
                 built.push_back(localStore.printStorePath(path));
             }
+            std::optional<std::string> realisations;
+            if (!floating.empty()) {
+                realisations = localStore.printStorePath(drvPath) + "^*";
+            }
             phase.next("publish");
             // The build is paid for: publish it also when the client left or the
             // scheduler moved on. The cache keeps one of two builds of a path.
             auto const stopping = [] -> bool { return stopSignal >= nixgrpc::kCancelBuilds; };
             // Verify: the client rebuilt this because the cache lost its NAR.
-            if (auto const why = publishOutputs(localStore, built, stopping, caller.cacheLost, outputs)) {
+            if (auto const why = publishOutputs(localStore, built, realisations, stopping, caller.cacheLost, outputs)) {
                 res = nixcompat::failed(nixcompat::FailureStatus::MiscFailure, *why);
             } else {
                 outcome = nix::remote::Done::BUILT;

@@ -324,6 +324,10 @@ the build traces of floating outputs, so the cache can hold traces of
 two builds of a multi-output derivation that does not build
 reproducibly, and Nix can then substitute outputs of both.
 
+A builder names each floating derivation it built to niks3
+(`<drv>^*`), so that the cache also has the trace of a derivation whose
+output another one gave first. That needs a niks3 newer than 1.19.0.
+
 If `nix.firewall` restricts what `nix-daemon.service` may connect to,
 port 50051 is already allowed. For a balancer on another port set
 `programs.nix-grpc-store.daemonEgressPorts`.

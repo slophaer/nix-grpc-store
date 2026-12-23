@@ -19,7 +19,6 @@
 #include <nix/store/content-address.hh>
 #include <nix/store/derivations.hh>
 #include <nix/store/derived-path.hh>
-#include <nix/store/keys.hh>
 #include <nix/store/outputs-spec.hh>
 #include <nix/store/path-info.hh>
 #include <nix/store/path.hh>
@@ -35,7 +34,6 @@
 #include <nix/util/repair-flag.hh>
 #include <nix/util/serialise.hh>
 #include <nix/util/signals.hh>
-#include <nix/util/signature/local-keys.hh>
 #include <nix/util/types.hh>
 
 #include "executor.hh"
@@ -101,7 +99,7 @@ struct GrpcStore::Resolver {
   std::set<std::pair<StorePath, std::string>> held; // static outputs the farm has
   std::map<StorePath, BuildResult> staticResults;
   StorePathSet fetched;
-  std::optional<PublicKeys> keys;
+  std::optional<nixcompat::PublicKeys> keys;
   StringSet unsignedFrom;
   bool failed = false;
   // loadJobs takes a static derivation with all that is below it. A

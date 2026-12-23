@@ -53,6 +53,16 @@
 #define NIX_COMPAT_HAS_DERIVATION_OPTIONS_NS 0
 #endif
 
+// Nix 2.37 moved the trusted keys and renamed their type.
+#if __has_include(<nix/store/named-key.hh>)
+#include <nix/store/named-key.hh> // IWYU pragma: export
+#define NIX_COMPAT_HAS_NAMED_KEYS 1
+#else
+#include <nix/store/keys.hh>                // IWYU pragma: export
+#include <nix/util/signature/local-keys.hh> // IWYU pragma: export
+#define NIX_COMPAT_HAS_NAMED_KEYS 0
+#endif
+
 #if __has_include(<nix/store/substituter.hh>)
 #include <nix/store/substituter.hh> // IWYU pragma: export
 #endif
@@ -281,6 +291,12 @@ inline auto failed(FailureStatus status, const std::string &msg) -> nix::BuildRe
   return res;
 }
 
+#if NIX_COMPAT_HAS_NAMED_KEYS
+using PublicKeys = nix::NamedPublicKeys;
+#else
+using PublicKeys = nix::PublicKeys;
+#endif
+
 struct PastOutput {
   nix::StorePath path;
   bool trusted = true;
@@ -292,7 +308,7 @@ struct PastOutput {
 // or `require-sigs` is off. Before 2.35 the key is a hash of the derivation,
 // which nothing here makes: no answer.
 inline auto realisedOutput(nix::Store &store, const nix::StorePath &drvPath, const std::string &name,
-                           const nix::PublicKeys *keys = nullptr) -> std::optional<PastOutput> {
+                           const PublicKeys *keys = nullptr) -> std::optional<PastOutput> {
 #if NIX_COMPAT_AT_LEAST(2, 35)
   nix::DrvOutput const output{.drvPath = drvPath, .outputName = name};
   if (auto const found = store.queryRealisation(output)) {
